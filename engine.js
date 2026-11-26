@@ -163,7 +163,12 @@
       const fo = String(row.flow_override_m3s || "").replace(",", ".").trim();
       if (fo !== "" && !isNaN(+fo)) { t.peak = +fo; t.peakSource = "REHEARSAL VALUE flow_override_m3s (Sheet)"; t.rehearsal.push(`flow_override_m3s = ${fo} m³/s used in place of forecast peak`); }
       // AI what-if (not saved anywhere)
-      if (whatIf[name] && whatIf[name].flow != null) { t.peak = +whatIf[name].flow; t.peakSource = "WHAT-IF value (question)"; t.whatIf.push(`flow set to ${t.peak} m³/s for this what-if`); }
+      if (whatIf[name] && whatIf[name].flow != null) {
+        // a what-if flow replaces any rehearsal flow, so drop that rehearsal line to keep the working honest
+        t.rehearsal = t.rehearsal.filter((r) => !r.startsWith("flow_override_m3s"));
+        t.peak = +whatIf[name].flow; t.peakSource = "WHAT-IF value (question)";
+        t.whatIf.push(`flow set to ${t.peak} m³/s for this what-if` + (fo !== "" ? ` (replaces Sheet rehearsal flow ${fo} m³/s)` : ""));
+      }
 
       if (t.peak == null || isNaN(t.peak)) { t.error = "No forecast available"; towns.push(t); continue; }
 
