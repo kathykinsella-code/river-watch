@@ -11,8 +11,22 @@
           --normal:#173322; --normal-ink:#8fdca4; --standby:#3a2f12; --standby-ink:#f2c86b; --barriers:#41201c; --barriers-ink:#ff9c8f; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  header { padding:16px; border-bottom:1px solid var(--line); background:var(--card); }
-  header h1 { margin:0; font-size:22px; } header p { margin:4px 0 0; color:var(--muted); }
+  header.hero { position:relative; color:#fff; padding:56px 16px 28px; background:#1d2a33 url("img/hero-flood.jpg") center 60%/cover no-repeat; }
+  header.hero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(8,14,20,.35) 0%, rgba(8,14,20,.78) 100%); }
+  header.hero .inner { position:relative; max-width:1150px; margin:0 auto; }
+  header.hero h1 { margin:0; font-size:40px; letter-spacing:.5px; text-shadow:0 2px 8px rgba(0,0,0,.5); }
+  header.hero p { margin:6px 0 0; color:#dfe7ee; max-width:640px; }
+  .tiles { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+  .tile { min-width:120px; padding:10px 14px; border-radius:10px; background:rgba(255,255,255,.12); backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,.25); }
+  .tile b { display:block; font-size:26px; line-height:1.1; } .tile span { font-size:12.5px; color:#dfe7ee; }
+  .tile.Barriers { background:rgba(255,120,100,.22); } .tile.Standby { background:rgba(242,200,107,.20); } .tile.Normal { background:rgba(143,220,164,.16); }
+  .tile.Barriers b { color:#ffb3a8; } .tile.Standby b { color:#ffd77a; } .tile.Normal b { color:#a8ecbb; }
+  .split { display:grid; grid-template-columns: 1fr 300px; gap:16px; align-items:start; }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } header.hero h1 { font-size:30px; } }
+  figure { margin:0; } figure img { width:100%; border-radius:8px; display:block; } figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
+  .crewcard { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--bg); }
+  #chat table { margin:8px 0; background:var(--card); border:1px solid var(--line); border-radius:6px; }
+  #chat th { background:var(--bg); }
   main { max-width:1150px; margin:0 auto; padding:16px; display:grid; gap:16px; }
   section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; overflow-x:auto; }
   h2 { margin:0 0 10px; font-size:17px; }
@@ -41,9 +55,12 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>River Watch</h1>
-  <p>Flood decision support for the shared flood response team: eight towns, three crews, The Flood Plan v2026/27.</p>
+<header class="hero">
+  <div class="inner">
+    <h1>River Watch</h1>
+    <p>Flood decision support for the shared flood response team: eight towns, three crews, The Flood Plan v2026/27. Live river forecasts, Met Éireann warnings and the team Sheet, checked every time you ask.</p>
+    <div class="tiles" id="heroTiles"><div class="tile"><b>…</b><span>loading live data</span></div></div>
+  </div>
 </header>
 <main>
   <div class="banner">AI can make mistakes; a person makes the final decision. River Watch recommends; the Duty Officer decides by 16:00 and records the decision and the reason.</div>
@@ -86,7 +103,14 @@
     <h2>Tonight's plan: computed by code from live data <span class="muted" id="planTime"></span></h2>
     <div id="planNote" class="muted"></div>
     <div id="plan"></div>
-    <div id="crews" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>Crews tonight</h2>
+    <div class="split">
+      <div id="crews"></div>
+      <figure><img src="img/crew-boat.jpg" alt="Response crew in a rescue boat on a lake" loading="lazy"><figcaption>Illustrative photo. Each crew erects barriers in at most two towns a night, within its own area.</figcaption></figure>
+    </div>
   </section>
 
   <section>
@@ -101,12 +125,15 @@
 
   <section>
     <h2>Limits</h2>
+    <div class="split">
     <ul class="muted" style="margin:0;padding-left:18px">
       <li>River flows are modelled (GloFAS via Open-Meteo, about 5 km grid) at a grid cell chosen on each town's named river, not gauged at the town. Modelled flows read lower than gauges, but each town's thresholds come from the same model, so the comparison is like for like.</li>
       <li>A forecast can miss: daily values smooth out short peaks, and a forecast is not an observation.</li>
       <li>Not covered (Flood Plan rule 9): coastal and tidal flooding, road closures, insurance, and anything about an individual home. Ask the council's area office.</li>
       <li>Sheet edits can take up to about a minute to appear in Google's published CSV.</li>
     </ul>
+    <figure><img src="img/river-calm.jpg" alt="An Irish river at normal flow" loading="lazy"><figcaption>Most nights are Normal. The tool is built for the nights that aren't.</figcaption></figure>
+    </div>
   </section>
 </main>
 <footer>Flow data: Open-Meteo Flood API (GloFAS, Copernicus Emergency Management Service), CC BY 4.0. Weather warnings: source Met Éireann (met.ie), Met Éireann open data licence. Organisation, people and Sheet values are fictional.</footer>
@@ -210,8 +237,14 @@ function render(p) {
       <td><span class="lvl ${esc(t.level)}">${esc(t.level || "?")}</span>${t.level !== t.baseLevel && t.baseLevel ? `<br><span class="muted">from ${esc(t.baseLevel)}</span>` : ""}</td>
       <td>${esc(t.recommendation)}${t.rank ? `<br><span class="muted">crew rank ${t.rank}</span>` : ""}</td>
       <td class="muted">${esc(t.notes)}${t.unparsedNote ? '<br><span class="reh">note not understood by code: read it</span>' : ""}</td></tr>`).join("") + "</tbody></table>";
-  $("crews").innerHTML = "<b>Crews</b> (max 2 towns each, within area): " + Object.entries(p.crews).map(([c, v]) =>
-    `${esc(c)} → ${v.towns.length ? esc(v.towns.join(", ")) : "no barrier jobs"} <span class="muted">(area tonight: ${esc(v.area.join(", "))})</span>`).join(" · ");
+  $("crews").innerHTML = Object.entries(p.crews).map(([c, v]) =>
+    `<div class="crewcard"><b>${esc(c)}</b> → ${v.towns.length ? `<span class="lvl Barriers">${esc(v.towns.join(", "))}</span>` : '<span class="muted">no barrier jobs tonight</span>'}<br><span class="muted">Area tonight: ${esc(v.area.join(", "))} · places used ${v.towns.length}/${Math.min(2, v.capacity, v.area.length)}</span></div>`).join("") +
+    (p.towns.some((t) => t.flagAreaManager) ? `<div class="crewcard"><b class="reh">Flagged to Area Manager:</b> ${esc(p.towns.filter((t) => t.flagAreaManager).map((t) => t.town).join(", "))}</div>` : "");
+  const count = (l) => p.towns.filter((t) => t.level === l).length;
+  $("heroTiles").innerHTML = ["Barriers", "Standby", "Normal"].map((l) => `<div class="tile ${l}"><b>${count(l)}</b><span>${l}</span></div>`).join("") +
+    `<div class="tile"><b>${Object.values(p.crews).reduce((a, v) => a + v.towns.length, 0)}</b><span>crew jobs</span></div>` +
+    `<div class="tile"><b>${LIVE.warnings.length}</b><span>Met Éireann warnings</span></div>` +
+    (p.usesRehearsal ? `<div class="tile Standby"><b>⚠</b><span>rehearsal values in use</span></div>` : "");
 
   const cells = LIVE.hist.towns.map((t) => `${esc(t.town)}: ${t.cell_lat}, ${t.cell_lon}`).join("; ");
   $("sources").innerHTML = `<table><tbody>
@@ -247,7 +280,8 @@ Rules for you:
 - If the plan uses rehearsal values, say so clearly at the top. If a what-if was used, say the answer is hypothetical.
 - If a data source failed, say so and what that means.
 - Out of scope (rule 9) or not answerable from the data (e.g. whether a particular house will flood, road closures, insurance, tidal/coastal): say so plainly, do not guess, and refer them to the council's area office; you may add what the town's level is tonight.
-- End decisions with a reminder that the Duty Officer decides. Keep answers short and scannable: a short summary line, then bullets or a compact table.
+- End decisions with a reminder that the Duty Officer decides. Keep answers short and scannable: a short summary line, then bullets.
+- Whenever an answer covers more than one town (the plan, a what-if, the Area Manager's question), give the per-town results as a markdown table (Town | Peak used m³/s | P95 | P99 | % vs P99 | Warning | Level | Action/crew, or for history: Town | Events | First 4 | Last 4 | Days ≥ P99).
 
 ${FLOOD_PLAN}`;
 
@@ -334,7 +368,8 @@ async function ask(question) {
 
 /* minimal, safe markdown: text is HTML-escaped first, then headings, bold, bullets and tables */
 function md(src) {
-  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\b(Normal|Standby|Barriers)\b(?![^<]*<\/span>)/g, '<span class="lvl $1">$1</span>');
   const lines = src.split("\n"), out = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
