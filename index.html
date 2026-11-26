@@ -338,13 +338,19 @@ async function ask(question) {
     const p = plan();
     render(p);
     setBusy(true, "Asking the AI…");
-    HISTORY_MSGS.push({ role: "user", content: [{ type: "text", text: dataMessage(p) }, { type: "text", text: "QUESTION: " + question }] });
+    // Earlier turns go back as plain question/answer text only (no thinking blocks, no old data snapshots):
+    // robust to model switches and failed requests, and keeps input tokens low. Only the newest data is sent.
+    const msgs = HISTORY_MSGS.flatMap((c) => [
+      { role: "user", content: "EARLIER QUESTION: " + c.q },
+      { role: "assistant", content: c.a },
+    ]);
+    msgs.push({ role: "user", content: [{ type: "text", text: dataMessage(p) }, { type: "text", text: "QUESTION: " + question }] });
     let usage = { input: 0, output: 0 }, res;
     for (let turn = 0; turn < 4; turn++) {
-      res = await callClaude(HISTORY_MSGS);
+      res = await callClaude(msgs);
       usage.input += res.usage.input_tokens + (res.usage.cache_read_input_tokens || 0) + (res.usage.cache_creation_input_tokens || 0);
       usage.output += res.usage.output_tokens;
-      HISTORY_MSGS.push({ role: "assistant", content: res.content });
+      msgs.push({ role: "assistant", content: res.content });
       if (res.stop_reason !== "tool_use") break;
       const results = res.content.filter((b) => b.type === "tool_use").map((b) => {
         const ov = {};
@@ -352,17 +358,18 @@ async function ask(question) {
         const wp = plan(ov);
         return { type: "tool_result", tool_use_id: b.id, content: JSON.stringify({ hypothetical: true, changes: b.input.changes, plan: compactPlan(wp) }) };
       });
-      HISTORY_MSGS.push({ role: "user", content: results });
+      msgs.push({ role: "user", content: results });
     }
     if (res.stop_reason === "refusal") throw new Error("The model declined to answer this request.");
     const text = res.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim() || "(no text answer)";
+    HISTORY_MSGS.push({ q: question, a: text });
+    if (HISTORY_MSGS.length > 6) HISTORY_MSGS.shift(); // keep the last six exchanges as context
     QCOUNT++; store("rw_qcount", QCOUNT);
     const [pi, po] = PRICES[$("model").value];
     const cost = (usage.input * pi + usage.output * po) / 1e6;
     addMsg("ai", text, `${$("model").value} · ${usage.input} input + ${usage.output} output tokens ≈ $${cost.toFixed(4)} · questions sent from this browser: ${QCOUNT}`);
   } catch (e) {
-    addMsg("err", e.message);
-    if (HISTORY_MSGS.length && HISTORY_MSGS[HISTORY_MSGS.length - 1].role === "user") HISTORY_MSGS.pop();
+    addMsg("err", e.message); // nothing to roll back: a failed question is never added to the history
   } finally { setBusy(false); }
 }
 
