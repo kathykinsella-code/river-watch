@@ -332,10 +332,30 @@ async function ask(question) {
   } finally { setBusy(false); }
 }
 
+/* minimal, safe markdown: text is HTML-escaped first, then headings, bold, bullets and tables */
+function md(src) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const lines = src.split("\n"), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      const tbl = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) tbl.push(lines[i++]);
+      i--;
+      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const body = tbl.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r));
+      out.push("<table>" + body.map((r, k) => "<tr>" + cells(r).map((c) => (k ? "<td>" : "<th>") + inline(c) + (k ? "</td>" : "</th>")).join("") + "</tr>").join("") + "</table>");
+    } else if (/^#{1,4}\s/.test(l)) out.push("<b style='font-size:16px'>" + inline(l.replace(/^#+\s/, "")) + "</b>");
+    else if (/^\s*[-*]\s/.test(l)) out.push("• " + inline(l.replace(/^\s*[-*]\s/, "")));
+    else out.push(inline(l));
+  }
+  return out.join("<br>").replace(/(<\/table>)<br>/g, "$1").replace(/<br>(<table>)/g, "$1");
+}
+
 function addMsg(cls, text, meta) {
   const d = document.createElement("div");
   d.className = "msg " + cls;
-  d.textContent = text;
+  if (cls === "ai") { d.style.whiteSpace = "normal"; d.innerHTML = md(text); } else d.textContent = text;
   if (meta) { const m = document.createElement("div"); m.className = "muted"; m.style.marginTop = "6px"; m.textContent = meta; d.appendChild(m); }
   $("chat").prepend(d);
 }
