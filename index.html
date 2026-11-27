@@ -76,9 +76,9 @@
     <div class="row">
       <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off" style="flex:1;min-width:220px">
       <select id="model">
-        <option value="claude-opus-5-5">Claude Opus 5.5 ($4 / $20 per M tokens)</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 ($0.10 / $0.50 per M tokens), recommended</option>
         <option value="claude-sonnet-5-5">Claude Sonnet 5.5 ($2 / $10 per M tokens)</option>
-        <option value="claude-haiku-5-5">Claude Haiku 5.5 ($0.10 / $0.50 per M tokens)</option>
+        <option value="claude-opus-5-5">Claude Opus 5.5 ($4 / $20 per M tokens)</option>
       </select>
       <button id="saveKey">Save key</button><button id="forgetKey" class="ghost">Forget key</button>
     </div>
@@ -161,7 +161,7 @@ function load(k) { try { return localStorage.getItem(k); } catch (e) { return nu
 function keyStatus() { $("keyStatus").textContent = load("rw_key") ? "A key is saved in this browser." : "No key saved: the plan below still works; the AI answers need a key."; }
 $("saveKey").onclick = () => { const k = $("key").value.trim(); if (k) { store("rw_key", k); $("key").value = ""; } keyStatus(); };
 $("forgetKey").onclick = () => { store("rw_key", null); $("key").value = ""; keyStatus(); };
-$("model").value = load("rw_model") || "claude-opus-5-5";
+$("model").value = load("rw_model") || "claude-haiku-5-5";
 $("model").onchange = () => store("rw_model", $("model").value);
 keyStatus();
 
