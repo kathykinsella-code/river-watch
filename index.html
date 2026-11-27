@@ -36,7 +36,13 @@
   textarea { width:100%; min-height:60px; }
   button { padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
   button.ghost { background:transparent; color:var(--accent); }
+  button { transition: background .12s, color .12s, transform .06s, box-shadow .12s; }
+  button:hover { filter:brightness(1.08); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+  button.ghost:hover { background:var(--accent); color:#fff; }
+  button:active { transform:scale(.96); }
+  button.flash { background:var(--normal-ink); border-color:var(--normal-ink); color:#fff; }
   button:disabled { opacity:.5; cursor:wait; }
+  #chat .note { text-align:center; color:var(--muted); font-size:13px; border-top:1px dashed var(--line); padding-top:6px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .muted { color:var(--muted); font-size:13px; }
   table { border-collapse:collapse; width:100%; font-size:13.5px; }
@@ -368,7 +374,7 @@ async function ask(question) {
     QCOUNT++; store("rw_qcount", QCOUNT);
     const [pi, po] = PRICES[$("model").value];
     const cost = (usage.input * pi + usage.output * po) / 1e6;
-    addMsg("ai", text, `${$("model").value} · ${usage.input} input + ${usage.output} output tokens ≈ $${cost.toFixed(4)} · questions sent from this browser: ${QCOUNT}`);
+    addMsg("ai", text, `${$("model").value} · ${usage.input} input + ${usage.output} output tokens ≈ $${cost.toFixed(4)} · earlier questions in context: ${HISTORY_MSGS.length - 1} · questions sent from this browser: ${QCOUNT}`);
   } catch (e) {
     addMsg("err", e.message); // nothing to roll back: a failed question is never added to the history
   } finally { setBusy(false); }
@@ -407,7 +413,13 @@ function setBusy(b, msg) { ["ask", "refresh"].forEach((id) => ($(id).disabled = 
 $("ask").onclick = () => { const q = $("q").value.trim(); if (q) ask(q); };
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("ask").click(); });
 document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { $("q").value = b.dataset.q; ask(b.dataset.q); }));
-$("clearChat").onclick = () => { HISTORY_MSGS = []; $("chat").innerHTML = ""; };
+$("clearChat").onclick = () => {
+  const n = HISTORY_MSGS.length;
+  HISTORY_MSGS = []; $("chat").innerHTML = ""; $("q").value = "";
+  addMsg("note", `New conversation started at ${new Date().toLocaleTimeString("en-IE")}. ${n} earlier question${n === 1 ? "" : "s"} cleared; the next question starts fresh.`);
+  const b = $("clearChat"); b.classList.add("flash"); b.textContent = "✓ Cleared";
+  setTimeout(() => { b.classList.remove("flash"); b.textContent = "New conversation"; }, 1500);
+};
 $("refresh").onclick = async () => { setBusy(true, "Fetching live data…"); try { await loadAll(); render(plan()); } catch (e) { addMsg("err", e.message); } finally { setBusy(false); } };
 $("refresh").click();
 </script>
